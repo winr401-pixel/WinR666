@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fruit Slot - Pro UI Edition</title>
+    <style>
+        :root {
+            --ui-gold: #ffcc00;
+            --panel-grad: linear-gradient(to bottom, #fceabb 0%, #fccd4d 50%, #f8b500 51%, #fbdf93 100%);
+            --bg-purple: #2e004f;
+        }
+
+        body {
+            margin: 0; background: #1a0033;
+            display: flex; justify-content: center; align-items: center;
+            height: 100vh; font-family: 'Arial Black', sans-serif; overflow: hidden;
+        }
+
+        .game-wrapper {
+            width: 380px; height: 90vh; background: var(--bg-purple);
+            border: 6px solid #d4af37; border-radius: 25px;
+            display: flex; flex-direction: column; padding: 10px;
+            box-shadow: 0 0 50px rgba(0,0,0,0.9); position: relative;
+        }
+
+        /* স্লট বোর্ড এরিয়া - ইমেজের মতো */
+        .slot-container {
+            display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px;
+            background: rgba(0, 0, 0, 0.4); border: 3px solid #ffcc00;
+            border-radius: 10px; height: 350px; overflow: hidden; position: relative;
+        }
+
+        .reel { 
+            display: flex; flex-direction: column; gap: 2px; 
+            border-right: 1px solid rgba(255, 204, 0, 0.3);
+            transition: transform 0.4s ease-out;
+        }
+
+        .card {
+            height: 110px; display: flex; justify-content: center; align-items: center;
+            font-size: 50px; background: radial-gradient(circle, #4d0080, #2e004f);
+            position: relative;
+        }
+
+        .card.winning {
+            animation: pulse 0.5s infinite alternate;
+            background: radial-gradient(circle, #ffcc00, #b8860b);
+            z-index: 5;
+        }
+
+        @keyframes pulse {
+            from { transform: scale(1); box-shadow: 0 0 10px #ffcc00; }
+            to { transform: scale(1.05); box-shadow: 0 0 30px #fff; }
+        }
+
+        /* কন্ট্রোল প্যানেল - ইমেজের মতো গোল্ডেন লুক */
+        .bottom-panel {
+            margin-top: auto; background: var(--panel-grad);
+            border-radius: 50px 50px 20px 20px; padding: 15px;
+            display: flex; flex-direction: column; gap: 10px; border-top: 4px solid #fff;
+        }
+
+        .stats-row {
+            display: flex; justify-content: space-around; gap: 5px;
+        }
+
+        .stat-box {
+            background: #1a0033; border: 2px solid #fff; border-radius: 5px;
+            padding: 5px; min-width: 80px; text-align: center;
+        }
+
+        .stat-label { font-size: 10px; color: #fff; text-transform: uppercase; }
+        .stat-val { font-size: 14px; color: #ffcc00; display: block; }
+
+        .action-row {
+            display: flex; justify-content: space-between; align-items: center;
+        }
+
+        /* স্পিন বাটন */
+        #spin-btn {
+            width: 90px; height: 90px; border-radius: 50%;
+            background: radial-gradient(circle, #ff3300, #990000);
+            border: 6px solid #fff; color: white; font-size: 20px;
+            font-weight: 900; cursor: pointer; text-shadow: 2px 2px #000;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+            transition: transform 0.1s;
+        }
+
+        #spin-btn:active { transform: scale(0.9); }
+
+        .circle-btn {
+            width: 50px; height: 50px; border-radius: 50%;
+            background: linear-gradient(to bottom, #9d00ff, #4d0080);
+            border: 3px solid #fff; color: white; cursor: pointer;
+            font-size: 10px; font-weight: bold; line-height: 1;
+        }
+
+        .circle-btn.active { background: #ffcc00; color: #000; }
+
+        /* স্পিকার স্টিকার বাটন */
+        .speaker-btn {
+            position: absolute; top: 15px; right: 15px; z-index: 100;
+            width: 40px; height: 40px; background: rgba(0,0,0,0.5);
+            border: 2px solid #ffcc00; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer; font-size: 18px;
+        }
+    </style>
+</head>
+<body>
+
+<audio id="bg-music" loop><source src="https://cdn.pixabay.com/audio/2022/01/18/audio_d0a13f694b.mp3"></audio>
+<audio id="win-sound"><source src="https://assets.mixkit.co/active_storage/sfx/2017/2017-preview.mp3"></audio>
+
+<div class="game-wrapper">
+    <div class="speaker-btn" id="mute-btn" onclick="toggleMute()">🔊</div>
+
+    <div class="slot-container" id="board"></div>
+
+    <div class="bottom-panel">
+        <div class="stats-row">
+            <div class="stat-box">
+                <span class="stat-label">Bet</span>
+                <div style="display: flex; align-items: center; justify-content: center;">
+                    <button onclick="adjustBet(-1)" style="background:none; border:none; color:white; font-weight:bold; cursor:pointer;">-</button>
+                    <span class="stat-val" id="bet-txt">100</span>
+                    <button onclick="adjustBet(1)" style="background:none; border:none; color:white; font-weight:bold; cursor:pointer;">+</button>
+                </div>
+            </div>
+            <div class="stat-box" style="min-width: 120px;">
+                <span class="stat-label">Win</span>
+                <span class="stat-val" id="win-txt">0.00</span>
+            </div>
+            <div class="stat-box">
+                <span class="stat-label">Balance</span>
+                <span class="stat-val" id="bal-txt">2000.00</span>
+            </div>
+        </div>
+
+        <div class="action-row">
+            <button class="circle-btn" id="auto-btn" onclick="toggleAuto()">AUTO<br>SPIN</button>
+            <button id="spin-btn" onclick="startSpin()">SPIN</button>
+            <button class="circle-btn" id="turbo-btn" onclick="toggleTurbo()">MAX<br>BET</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const fruits = ['🍎', '🍊', '🍌', '🍇', '🍉', '🍒', '🍓', '🍍'];
+    let balance = 2000, currentBet = 100, spinning = false, auto = false, turbo = false, muted = false;
+    const betValues = [10, 50, 100, 500, 1000];
+
+    const board = document.getElementById('board');
+    for(let i=0; i<5; i++) {
+        let reel = document.createElement('div');
+        reel.className = 'reel'; reel.id = `reel-${i}`;
+        for(let j=0; j<5; j++) reel.appendChild(createCard());
+        board.appendChild(reel);
+    }
+
+    function createCard(sym) {
+        const s = sym || fruits[Math.floor(Math.random() * fruits.length)];
+        const d = document.createElement('div');
+        d.className = 'card';
+        d.innerText = s;
+        return d;
+    }
+
+    function adjustBet(dir) {
+        let idx = betValues.indexOf(currentBet) + dir;
+        if(idx >= 0 && idx < betValues.length) {
+            currentBet = betValues[idx];
+            document.getElementById('bet-txt').innerText = currentBet;
+        }
+    }
+
+    function toggleMute() {
+        muted = !muted;
+        document.getElementById('bg-music').muted = muted;
+        document.getElementById('mute-btn').innerText = muted ? '🔇' : '🔊';
+    }
+
+    function startSpin() {
+        if(spinning || balance < currentBet) return;
+        if(!muted) document.getElementById('bg-music').play().catch(()=>{});
+
+        spinning = true;
+        balance -= currentBet;
+        document.getElementById('bal-txt').innerText = balance.toFixed(2);
+        document.getElementById('win-txt').innerText = "0.00";
+        document.querySelectorAll('.card').forEach(c => c.classList.remove('winning'));
+
+        for(let i=0; i<5; i++) document.getElementById(`reel-${i}`).style.transform = `translateY(-110px)`;
+
+        setTimeout(() => {
+            const winSym = fruits[Math.floor(Math.random() * fruits.length)];
+            const winCount = Math.random() > 0.7 ? 3 : 0;
+
+            for(let i=0; i<5; i++) {
+                const r = document.getElementById(`reel-${i}`);
+                r.style.transform = `translateY(0)`;
+                r.innerHTML = '';
+                const main = (i < winCount) ? createCard(winSym) : createCard();
+                r.appendChild(main);
+                for(let j=0; j<4; j++) r.appendChild(createCard());
+                if(i < winCount) main.classList.add('winning');
+            }
+
+            if(winCount > 0) {
+                if(!muted) document.getElementById('win-sound').play();
+                let winAmt = currentBet * 2;
+                balance += winAmt;
+                document.getElementById('win-txt').innerText = winAmt.toFixed(2);
+                document.getElementById('bal-txt').innerText = balance.toFixed(2);
+            }
+
+            spinning = false;
+            if(auto) setTimeout(startSpin, 1200);
+        }, 600);
+    }
+
+    function toggleAuto() { auto = !auto; document.getElementById('auto-btn').classList.toggle('active'); if(auto) startSpin(); }
+    function toggleTurbo() { turbo = !turbo; /* লজিক আগের মতই */ }
+</script>
+
+</body>
+</html>
+
+  
